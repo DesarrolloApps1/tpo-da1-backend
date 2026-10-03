@@ -1,0 +1,16 @@
+ktor:
+  deployment:
+    port: "$PORT:8080"
+  application:
+    modules:
+      - com.takeabreak.api.ApplicationKt.module
+
+# Valores locales por defecto; en Render se pisan con variables de entorno
+database:
+  url: "$DB_URL:jdbc:postgresql://localhost:5432/takeabreak"
+  user: "$DB_USER:takeabreak"
+  password: "$DB_PASSWORD:takeabreak"
+
+jwt:
+  secret: "$JWT_SECRET:dev-secret"
+  issuer: "takeabreak"
