@@ -18,8 +18,11 @@ fun Application.module() {
         user = config.property("database.user").getString(),
         password = config.property("database.password").getString(),
     )
-    val container = AppContainer(config)
+    configure(AppContainer(config))
+}
 
+// Separado de module() para que los tests armen su propio contenedor y base
+fun Application.configure(container: AppContainer) {
     configureSerialization()
     configureStatusPages()
     configureSecurity(container.tokens)

@@ -24,8 +24,19 @@ object Rewards : Table("rewards") {
     override val primaryKey = PrimaryKey(id)
 }
 
+// Un usuario entra con Google (google_sub) o con email y contraseña (email + hash bcrypt)
+object Users : Table("users") {
+    val id = varchar("id", 36)
+    val email = varchar("email", 254).nullable().uniqueIndex()
+    val passwordHash = varchar("password_hash", 60).nullable()
+    val googleSub = varchar("google_sub", 255).nullable().uniqueIndex()
+    val createdAt = long("created_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
 object Redemptions : Table("redemptions") {
     val id = varchar("id", 36)
+    val userId = reference("user_id", Users.id)
     val rewardId = reference("reward_id", Rewards.id)
     val points = integer("points")
     val code = varchar("code", 12).nullable()

@@ -41,6 +41,8 @@ fun Application.configureSecurity(tokens: TokenIssuer) {
         jwt("session") {
             verifier(JWT.require(tokens.algorithm).withIssuer(tokens.issuer).build())
             validate { credential -> credential.payload.subject?.let { JWTPrincipal(credential.payload) } }
+            // Sin token, con firma inválida o vencido
+            challenge { _, _ -> call.respond(HttpStatusCode.Unauthorized, ErrorDto("unauthorized")) }
         }
     }
 }

@@ -25,12 +25,22 @@ data class Catalog(val businesses: List<Business>, val rewards: List<Reward>)
 // El id lo genera el teléfono, así un reintento no duplica el canje
 data class Redemption(
     val id: String,
+    val userId: String,
     val rewardId: String,
     val points: Int,
     val code: String?,
     val status: RedemptionStatus,
     val createdAt: Long,
     val expiresAt: Long?,
+)
+
+// Nunca se guarda la contraseña, solo su hash
+data class User(
+    val id: String,
+    val email: String?,
+    val passwordHash: String?,
+    val googleSub: String?,
+    val createdAt: Long,
 )
 
 enum class RedemptionStatus { ACTIVE, USED, EXPIRED, REJECTED }

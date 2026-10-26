@@ -38,7 +38,10 @@ dependencies {
     implementation(libs.postgresql)
     implementation(libs.hikari)
     implementation(libs.logback)
+    implementation(libs.bcrypt)
 
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.kotlin.test)
+    // Base en memoria para los tests, así el CI no necesita Docker
+    testImplementation(libs.h2)
 }
