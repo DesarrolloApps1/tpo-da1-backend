@@ -4,8 +4,10 @@ import com.takeabreak.api.domain.model.Business
 import com.takeabreak.api.domain.model.Catalog
 import com.takeabreak.api.domain.model.Redemption
 import com.takeabreak.api.domain.model.Reward
+import com.takeabreak.api.domain.model.User
 import com.takeabreak.api.domain.repository.CatalogRepository
 import com.takeabreak.api.domain.repository.RedemptionRepository
+import com.takeabreak.api.domain.repository.UserRepository
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greater
@@ -39,6 +41,7 @@ class ExposedRedemptionRepository : RedemptionRepository {
     override suspend fun create(redemption: Redemption): Redemption = dbQuery {
         Redemptions.insert {
             it[id] = redemption.id
+            it[userId] = redemption.userId
             it[rewardId] = redemption.rewardId
             it[points] = redemption.points
             it[code] = redemption.code
@@ -47,6 +50,28 @@ class ExposedRedemptionRepository : RedemptionRepository {
             it[expiresAt] = redemption.expiresAt
         }
         redemption
+    }
+}
+
+class ExposedUserRepository : UserRepository {
+
+    override suspend fun findByEmail(email: String): User? = dbQuery {
+        Users.selectAll().where { Users.email eq email }.singleOrNull()?.toUser()
+    }
+
+    override suspend fun findByGoogleSub(sub: String): User? = dbQuery {
+        Users.selectAll().where { Users.googleSub eq sub }.singleOrNull()?.toUser()
+    }
+
+    override suspend fun create(user: User): User = dbQuery {
+        Users.insert {
+            it[id] = user.id
+            it[email] = user.email
+            it[passwordHash] = user.passwordHash
+            it[googleSub] = user.googleSub
+            it[createdAt] = user.createdAt
+        }
+        user
     }
 }
 
@@ -71,10 +96,19 @@ private fun ResultRow.toReward() = Reward(
 
 private fun ResultRow.toRedemption() = Redemption(
     id = this[Redemptions.id],
+    userId = this[Redemptions.userId],
     rewardId = this[Redemptions.rewardId],
     points = this[Redemptions.points],
     code = this[Redemptions.code],
     status = this[Redemptions.status],
     createdAt = this[Redemptions.createdAt],
     expiresAt = this[Redemptions.expiresAt],
+)
+
+private fun ResultRow.toUser() = User(
+    id = this[Users.id],
+    email = this[Users.email],
+    passwordHash = this[Users.passwordHash],
+    googleSub = this[Users.googleSub],
+    createdAt = this[Users.createdAt],
 )

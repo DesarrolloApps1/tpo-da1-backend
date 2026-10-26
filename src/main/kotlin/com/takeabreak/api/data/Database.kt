@@ -20,7 +20,9 @@ object DatabaseFactory {
         })
         Database.connect(dataSource)
         transaction {
-            SchemaUtils.create(Businesses, Rewards, Redemptions)
+            SchemaUtils.create(Businesses, Rewards, Users, Redemptions)
+            // Las bases creadas antes de US-07 no tienen redemptions.user_id
+            SchemaUtils.addMissingColumnsStatements(Redemptions).forEach { exec(it) }
             Seed.insertIfEmpty()
         }
     }
