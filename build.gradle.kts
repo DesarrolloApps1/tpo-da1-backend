@@ -42,4 +42,6 @@ dependencies {
 
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.kotlin.test)
+    // Base en memoria para los tests, así el CI no necesita Docker
+    testImplementation(libs.h2)
 }
