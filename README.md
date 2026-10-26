@@ -22,10 +22,12 @@ Al arrancar crea las tablas y carga 5 comercios de ejemplo con sus premios. Vari
 
 | Endpoint | Uso | Estado |
 |---|---|---|
-| `POST /auth/google` | Recibe el token de Google y devuelve un token de sesión | TODO |
+| `POST /auth/google` | Recibe el token de Google y devuelve un token de sesión | TODO · US-07 (tpo-da1#9) |
 | `GET /rewards?since=` | Catálogo; con `since` (epoch millis) solo lo que cambió | Listo |
-| `POST /redemptions` | Crea un canje con el UUID del teléfono. 201 nuevo, 200 repetido, 409 sin stock | TODO |
+| `POST /redemptions` | Crea un canje con el UUID del teléfono. 201 nuevo, 200 repetido, 409 sin stock | TODO · US-03 (tpo-da1#5) |
 | `GET /redemptions/{id}` | Estado de un canje | Listo |
+
+Los issues de todo el proyecto, backend incluido, están en `DesarrolloApps1/tpo-da1`. Cada tarea sale de `dev` en una rama `nombre/feature` y vuelve por PR a `dev` con el CI en verde.
 
 ## Arquitectura
 
