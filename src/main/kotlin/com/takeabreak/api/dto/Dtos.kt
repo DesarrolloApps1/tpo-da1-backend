@@ -1,0 +1,64 @@
+package com.takeabreak.api.dto
+
+import com.takeabreak.api.domain.model.Business
+import com.takeabreak.api.domain.model.Catalog
+import com.takeabreak.api.domain.model.Redemption
+import com.takeabreak.api.domain.model.Reward
+import kotlinx.serialization.Serializable
+
+// Mismos nombres de campo que los DTO de la app. Las fechas viajan en epoch millis
+
+@Serializable
+data class GoogleAuthRequest(val idToken: String)
+
+@Serializable
+data class SessionDto(val token: String)
+
+@Serializable
+data class CatalogDto(val businesses: List<BusinessDto>, val rewards: List<RewardDto>)
+
+@Serializable
+data class BusinessDto(
+    val id: String,
+    val name: String,
+    val address: String,
+    val neighborhood: String,
+    val lat: Double,
+    val lng: Double,
+    val openingHours: String,
+)
+
+@Serializable
+data class RewardDto(
+    val id: String,
+    val businessId: String,
+    val title: String,
+    val points: Int,
+    val dailyStock: Int,
+    val updatedAt: Long,
+)
+
+@Serializable
+data class RedemptionRequest(val id: String, val rewardId: String, val points: Int)
+
+@Serializable
+data class RedemptionDto(
+    val id: String,
+    val rewardId: String,
+    val points: Int,
+    val code: String?,
+    val status: String,
+    val createdAt: Long,
+    val expiresAt: Long?,
+)
+
+@Serializable
+data class ErrorDto(val error: String)
+
+fun Catalog.toDto() = CatalogDto(businesses.map { it.toDto() }, rewards.map { it.toDto() })
+
+fun Business.toDto() = BusinessDto(id, name, address, neighborhood, lat, lng, openingHours)
+
+fun Reward.toDto() = RewardDto(id, businessId, title, points, dailyStock, updatedAt)
+
+fun Redemption.toDto() = RedemptionDto(id, rewardId, points, code, status.name, createdAt, expiresAt)

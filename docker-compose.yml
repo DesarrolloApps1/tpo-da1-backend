@@ -1,0 +1,16 @@
+# Postgres local para desarrollo
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: takeabreak
+      POSTGRES_USER: takeabreak
+      POSTGRES_PASSWORD: takeabreak
+    ports:
+      # Si el 5432 está ocupado: DB_PORT=5433 y DB_URL apuntando a ese puerto
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:
