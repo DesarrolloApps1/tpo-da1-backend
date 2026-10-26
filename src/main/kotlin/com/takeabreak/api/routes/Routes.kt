@@ -1,15 +1,18 @@
 package com.takeabreak.api.routes
 
+import com.takeabreak.api.dto.EmailAuthRequest
 import com.takeabreak.api.dto.ErrorDto
 import com.takeabreak.api.dto.GoogleAuthRequest
 import com.takeabreak.api.dto.RedemptionRequest
 import com.takeabreak.api.dto.SessionDto
 import com.takeabreak.api.dto.toDto
+import com.takeabreak.api.service.AuthResult
 import com.takeabreak.api.service.AuthService
 import com.takeabreak.api.service.CatalogService
 import com.takeabreak.api.service.RedemptionResult
 import com.takeabreak.api.service.RedemptionService
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
@@ -19,8 +22,22 @@ import io.ktor.server.routing.post
 fun Route.authRoutes(auth: AuthService) {
     post("/auth/google") {
         val body = call.receive<GoogleAuthRequest>()
-        call.respond(SessionDto(auth.signInWithGoogle(body.idToken)))
+        call.respondAuth(auth.signInWithGoogle(body.idToken))
     }
+
+    post("/auth/email") {
+        val body = call.receive<EmailAuthRequest>()
+        call.respondAuth(auth.signInWithEmail(body.email, body.password, body.register))
+    }
+}
+
+private suspend fun ApplicationCall.respondAuth(result: AuthResult) = when (result) {
+    is AuthResult.Success -> respond(SessionDto(result.token))
+    AuthResult.InvalidEmail -> respond(HttpStatusCode.BadRequest, ErrorDto("invalid_email"))
+    AuthResult.InvalidPassword -> respond(HttpStatusCode.BadRequest, ErrorDto("invalid_password"))
+    AuthResult.EmailTaken -> respond(HttpStatusCode.Conflict, ErrorDto("email_taken"))
+    AuthResult.InvalidCredentials -> respond(HttpStatusCode.Unauthorized, ErrorDto("invalid_credentials"))
+    AuthResult.InvalidGoogleToken -> respond(HttpStatusCode.Unauthorized, ErrorDto("invalid_google_token"))
 }
 
 fun Route.rewardRoutes(catalog: CatalogService) {

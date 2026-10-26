@@ -26,8 +26,3 @@ class RedemptionService(
     suspend fun create(id: String, rewardId: String, points: Int): RedemptionResult =
         TODO("si el id ya existe devolverlo; validar premio y stock del día; generar código que vence a los 10 min")
 }
-
-class AuthService(private val tokens: TokenIssuer) {
-    suspend fun signInWithGoogle(idToken: String): String =
-        TODO("verificar el idToken con Google y emitir el token de sesión con tokens.issue(userId)")
-}

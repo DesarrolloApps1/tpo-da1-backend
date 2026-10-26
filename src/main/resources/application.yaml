@@ -14,3 +14,7 @@ database:
 jwt:
   secret: "$JWT_SECRET:dev-secret"
   issuer: "takeabreak"
+
+# Client ID web de Google Cloud (el mismo que usa la app). Vacío: se rechaza todo acceso con Google
+google:
+  clientId: "$GOOGLE_CLIENT_ID:"
