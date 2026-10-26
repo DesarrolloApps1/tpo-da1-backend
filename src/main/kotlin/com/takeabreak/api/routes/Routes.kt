@@ -13,6 +13,9 @@ import com.takeabreak.api.service.RedemptionResult
 import com.takeabreak.api.service.RedemptionService
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
+import io.ktor.server.auth.authenticate
+import io.ktor.server.auth.jwt.JWTPrincipal
+import io.ktor.server.auth.principal
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
@@ -47,21 +50,26 @@ fun Route.rewardRoutes(catalog: CatalogService) {
     }
 }
 
-// TODO: envolver en authenticate("session") cuando el acceso con Google esté listo
+// Los canjes exigen el JWT de sesión; el usuario sale del subject
 fun Route.redemptionRoutes(redemptions: RedemptionService) {
-    post("/redemptions") {
-        val body = call.receive<RedemptionRequest>()
-        when (val result = redemptions.create(body.id, body.rewardId, body.points)) {
-            is RedemptionResult.Created -> call.respond(HttpStatusCode.Created, result.redemption.toDto())
-            is RedemptionResult.AlreadyExists -> call.respond(HttpStatusCode.OK, result.redemption.toDto())
-            RedemptionResult.OutOfStock -> call.respond(HttpStatusCode.Conflict, ErrorDto("out_of_stock"))
-            RedemptionResult.RewardNotFound -> call.respond(HttpStatusCode.NotFound, ErrorDto("reward_not_found"))
+    authenticate("session") {
+        post("/redemptions") {
+            val body = call.receive<RedemptionRequest>()
+            when (val result = redemptions.create(call.userId(), body.id, body.rewardId, body.points)) {
+                is RedemptionResult.Created -> call.respond(HttpStatusCode.Created, result.redemption.toDto())
+                is RedemptionResult.AlreadyExists -> call.respond(HttpStatusCode.OK, result.redemption.toDto())
+                RedemptionResult.OutOfStock -> call.respond(HttpStatusCode.Conflict, ErrorDto("out_of_stock"))
+                RedemptionResult.RewardNotFound -> call.respond(HttpStatusCode.NotFound, ErrorDto("reward_not_found"))
+            }
+        }
+
+        get("/redemptions/{id}") {
+            val redemption = redemptions.find(call.parameters["id"].orEmpty(), call.userId())
+            if (redemption == null) call.respond(HttpStatusCode.NotFound, ErrorDto("not_found"))
+            else call.respond(redemption.toDto())
         }
     }
-
-    get("/redemptions/{id}") {
-        val redemption = redemptions.find(call.parameters["id"].orEmpty())
-        if (redemption == null) call.respond(HttpStatusCode.NotFound, ErrorDto("not_found"))
-        else call.respond(redemption.toDto())
-    }
 }
+
+// configureSecurity ya garantiza que el subject existe
+private fun ApplicationCall.userId(): String = principal<JWTPrincipal>()!!.subject!!
