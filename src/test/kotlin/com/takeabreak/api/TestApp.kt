@@ -25,8 +25,16 @@ const val VALID_GOOGLE_TOKEN = "valid-google-token"
 // Google falso: solo acepta VALID_GOOGLE_TOKEN
 private val fakeGoogle = GoogleTokenVerifier { idToken -> if (idToken == VALID_GOOGLE_TOKEN) "google-sub-1" else null }
 
+// Reloj que el test adelanta a mano para probar vencimientos y la reposición diaria
+class TestClock(var now: Long = System.currentTimeMillis()) {
+    fun advance(millis: Long) { now += millis }
+}
+
 // App completa sobre una base H2 en memoria nueva por test, sin Docker
-fun authTestApp(block: suspend ApplicationTestBuilder.() -> Unit) = testApplication {
+fun authTestApp(
+    clock: TestClock = TestClock(),
+    block: suspend ApplicationTestBuilder.() -> Unit,
+) = testApplication {
     val config = MapApplicationConfig("jwt.secret" to TEST_SECRET, "jwt.issuer" to TEST_ISSUER)
     environment { this.config = config }
     application {
@@ -35,7 +43,7 @@ fun authTestApp(block: suspend ApplicationTestBuilder.() -> Unit) = testApplicat
             user = "sa",
             password = "",
         )
-        configure(AppContainer(config, fakeGoogle, PasswordHasher(cost = 4)))
+        configure(AppContainer(config, fakeGoogle, PasswordHasher(cost = 4), clock = { clock.now }))
     }
     block()
 }
