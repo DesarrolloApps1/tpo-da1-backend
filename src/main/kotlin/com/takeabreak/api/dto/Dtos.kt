@@ -40,6 +40,8 @@ data class RewardDto(
     val points: Int,
     val dailyStock: Int,
     val updatedAt: Long,
+    // true si se dio de baja: la app lo borra de su catálogo
+    val deleted: Boolean = false,
 )
 
 @Serializable
@@ -63,6 +65,6 @@ fun Catalog.toDto() = CatalogDto(businesses.map { it.toDto() }, rewards.map { it
 
 fun Business.toDto() = BusinessDto(id, name, address, neighborhood, lat, lng, openingHours)
 
-fun Reward.toDto() = RewardDto(id, businessId, title, points, dailyStock, updatedAt)
+fun Reward.toDto() = RewardDto(id, businessId, title, points, dailyStock, updatedAt, deleted)
 
 fun Redemption.toDto() = RedemptionDto(id, rewardId, points, code, status.name, createdAt, expiresAt)

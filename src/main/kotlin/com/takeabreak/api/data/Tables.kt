@@ -21,6 +21,7 @@ object Rewards : Table("rewards") {
     val points = integer("points")
     val dailyStock = integer("daily_stock")
     val updatedAt = long("updated_at")
+    val deleted = bool("deleted").default(false)
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -44,4 +45,9 @@ object Redemptions : Table("redemptions") {
     val createdAt = long("created_at")
     val expiresAt = long("expires_at").nullable()
     override val primaryKey = PrimaryKey(id)
+
+    // Para contar rápido los canjes del día de un premio
+    init {
+        index(false, rewardId, createdAt)
+    }
 }

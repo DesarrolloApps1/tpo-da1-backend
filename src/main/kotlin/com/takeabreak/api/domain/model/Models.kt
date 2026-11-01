@@ -17,6 +17,8 @@ data class Reward(
     val points: Int,
     val dailyStock: Int,
     val updatedAt: Long,
+    // Dado de baja: viaja en el catálogo incremental para que la app lo borre
+    val deleted: Boolean = false,
 )
 
 // Lo que cambió en el catálogo desde una fecha
@@ -44,3 +46,10 @@ data class User(
 )
 
 enum class RedemptionStatus { ACTIVE, USED, EXPIRED, REJECTED }
+
+// Resultado de guardar un canje con el premio bloqueado
+sealed interface StockResult {
+    data class Created(val redemption: Redemption) : StockResult
+    data class Existing(val redemption: Redemption) : StockResult
+    data object OutOfStock : StockResult
+}

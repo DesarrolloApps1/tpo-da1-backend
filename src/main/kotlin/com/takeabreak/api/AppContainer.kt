@@ -12,11 +12,12 @@ import com.takeabreak.api.service.RedemptionService
 import com.takeabreak.api.service.TokenIssuer
 import io.ktor.server.config.ApplicationConfig
 
-// Inyección manual, igual que en la app. Los tests pasan un verificador de Google falso
+// Inyección manual, igual que en la app. Los tests pasan un verificador de Google falso y su propio reloj
 class AppContainer(
     config: ApplicationConfig,
     googleVerifier: GoogleTokenVerifier = GoogleJwksVerifier(config.property("google.clientId").getString()),
     passwordHasher: PasswordHasher = PasswordHasher(),
+    clock: () -> Long = System::currentTimeMillis,
 ) {
 
     val tokens = TokenIssuer(
@@ -30,5 +31,5 @@ class AppContainer(
 
     val authService = AuthService(userRepository, googleVerifier, passwordHasher, tokens)
     val catalogService = CatalogService(catalogRepository)
-    val redemptionService = RedemptionService(redemptionRepository, catalogRepository)
+    val redemptionService = RedemptionService(redemptionRepository, catalogRepository, clock)
 }

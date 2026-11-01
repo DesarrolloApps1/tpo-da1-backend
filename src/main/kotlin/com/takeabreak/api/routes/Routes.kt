@@ -60,6 +60,7 @@ fun Route.redemptionRoutes(redemptions: RedemptionService) {
                 is RedemptionResult.AlreadyExists -> call.respond(HttpStatusCode.OK, result.redemption.toDto())
                 RedemptionResult.OutOfStock -> call.respond(HttpStatusCode.Conflict, ErrorDto("out_of_stock"))
                 RedemptionResult.RewardNotFound -> call.respond(HttpStatusCode.NotFound, ErrorDto("reward_not_found"))
+                RedemptionResult.IdTaken -> call.respond(HttpStatusCode.Conflict, ErrorDto("id_taken"))
             }
         }
 
