@@ -1,34 +1,42 @@
 package com.takeabreak.api.data
 
+import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.jetbrains.exposed.v1.jdbc.update
 
-// Comercios y premios de ejemplo; no hay panel para cargarlos (fuera de alcance)
+// Comercios y premios de ejemplo; no hay panel para cargarlos (fuera de alcance).
+// Editar esta lista y volver a desplegar es la forma de cambiar el catálogo
 object Seed {
+
+    private data class SeedReward(val title: String, val points: Int, val dailyStock: Int)
 
     private data class SeedBusiness(
         val id: String, val name: String, val address: String, val neighborhood: String,
-        val lat: Double, val lng: Double, val hours: String, val rewards: List<Pair<String, Int>>,
+        val lat: Double, val lng: Double, val hours: String, val rewards: List<SeedReward>,
     )
 
     private val businesses = listOf(
         SeedBusiness("b1", "Café Pausa", "Gorriti 4800", "Palermo", -34.5889, -58.4306, "L a V 8 a 20 h",
-            listOf("Café chico" to 60, "Medialuna y café" to 120)),
+            listOf(SeedReward("Café chico", 60, 20), SeedReward("Medialuna y café", 120, 10), SeedReward("Brownie", 90, 8))),
         SeedBusiness("b2", "Librería Hoja", "Av. Corrientes 1500", "San Nicolás", -34.6037, -58.3880, "L a S 10 a 21 h",
-            listOf("Señalador artesanal" to 45, "10% en un libro" to 180)),
+            listOf(SeedReward("Señalador artesanal", 45, 15), SeedReward("10% en un libro", 180, 5))),
         SeedBusiness("b3", "Heladería Fría", "Av. Cabildo 2200", "Belgrano", -34.5612, -58.4567, "Todos los días 12 a 24 h",
-            listOf("Cucurucho simple" to 90)),
+            listOf(SeedReward("Cucurucho simple", 90, 15), SeedReward("Cuarto kilo", 220, 5))),
         SeedBusiness("b4", "Yoga Calma", "Av. Monroe 3000", "Coghlan", -34.5598, -58.4721, "L a V 7 a 21 h",
-            listOf("Clase de prueba" to 240)),
+            listOf(SeedReward("Clase de prueba", 240, 3), SeedReward("Té de hierbas", 50, 10))),
         SeedBusiness("b5", "Panadería Miga", "Av. San Juan 900", "San Telmo", -34.6225, -58.3740, "L a D 7 a 20 h",
-            listOf("Factura" to 30, "Pan casero" to 150)),
+            listOf(SeedReward("Factura", 30, 30), SeedReward("Pan casero", 150, 6))),
+        SeedBusiness("b6", "Verdulería Brote", "Av. Rivadavia 5000", "Caballito", -34.6189, -58.4362, "L a S 8 a 20 h",
+            listOf(SeedReward("Jugo exprimido", 80, 12), SeedReward("Bolsa de frutas", 160, 5))),
     )
 
-    fun insertIfEmpty() {
-        if (Businesses.selectAll().count() > 0) return
-        val now = System.currentTimeMillis()
+    // Idempotente: agrega lo que falta, actualiza lo que cambió y da de baja los premios que ya no están.
+    // Solo toca updated_at cuando hay un cambio, así GET /rewards?since= no reenvía todo en cada arranque
+    fun sync(now: Long = System.currentTimeMillis()) {
         businesses.forEach { b ->
-            Businesses.insert {
+            val exists = Businesses.selectAll().where { Businesses.id eq b.id }.any()
+            if (!exists) Businesses.insert {
                 it[id] = b.id
                 it[name] = b.name
                 it[address] = b.address
@@ -36,16 +44,50 @@ object Seed {
                 it[lat] = b.lat
                 it[lng] = b.lng
                 it[openingHours] = b.hours
+            } else Businesses.update({ Businesses.id eq b.id }) {
+                it[name] = b.name
+                it[address] = b.address
+                it[neighborhood] = b.neighborhood
+                it[lat] = b.lat
+                it[lng] = b.lng
+                it[openingHours] = b.hours
             }
-            b.rewards.forEachIndexed { i, (title, points) ->
+        }
+
+        val wanted = businesses.flatMap { b ->
+            b.rewards.mapIndexed { i, r -> Triple("${b.id}-r${i + 1}", b.id, r) }
+        }
+        val current = Rewards.selectAll().associateBy { it[Rewards.id] }
+
+        wanted.forEach { (rewardId, businessId, r) ->
+            val row = current[rewardId]
+            if (row == null) {
                 Rewards.insert {
-                    it[id] = "${b.id}-r${i + 1}"
-                    it[businessId] = b.id
-                    it[this.title] = title
-                    it[this.points] = points
-                    it[dailyStock] = 10
+                    it[id] = rewardId
+                    it[this.businessId] = businessId
+                    it[title] = r.title
+                    it[points] = r.points
+                    it[dailyStock] = r.dailyStock
                     it[updatedAt] = now
                 }
+            } else if (row[Rewards.title] != r.title || row[Rewards.points] != r.points ||
+                row[Rewards.dailyStock] != r.dailyStock || row[Rewards.deleted]
+            ) {
+                Rewards.update({ Rewards.id eq rewardId }) {
+                    it[title] = r.title
+                    it[points] = r.points
+                    it[dailyStock] = r.dailyStock
+                    it[deleted] = false
+                    it[updatedAt] = now
+                }
+            }
+        }
+
+        val wantedIds = wanted.map { it.first }.toSet()
+        current.values.filter { it[Rewards.id] !in wantedIds && !it[Rewards.deleted] }.forEach { row ->
+            Rewards.update({ Rewards.id eq row[Rewards.id] }) {
+                it[deleted] = true
+                it[updatedAt] = now
             }
         }
     }
