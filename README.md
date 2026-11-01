@@ -16,12 +16,12 @@ DB_PORT=5433 docker compose up -d
 DB_URL=jdbc:postgresql://localhost:5433/takeabreak ./gradlew run
 ```
 
-Al arrancar crea las tablas y carga 5 comercios de ejemplo con sus premios. El `Dockerfile` es el que usa Render.
+Al arrancar crea las tablas y sincroniza 6 comercios de ejemplo con sus premios (`data/Seed.kt`). El seed es idempotente: agrega lo que falta, actualiza lo que cambió y da de baja los premios que se sacaron de la lista, así que editarlo y volver a desplegar es la forma de cambiar el catálogo.
 
 | Variable | Uso | Por defecto |
 |---|---|---|
 | `PORT` | Puerto de la API | `8080` |
-| `DB_URL`, `DB_USER`, `DB_PASSWORD` | Conexión a Postgres | Postgres local de `docker compose` |
+| `DB_URL`, `DB_USER`, `DB_PASSWORD` | Conexión a Postgres. `DB_URL` acepta JDBC o el formato `postgresql://usuario:clave@host/base` que da Render | Postgres local de `docker compose` |
 | `JWT_SECRET` | Firma de los tokens de sesión. En Render tiene que ser un valor largo y secreto | `dev-secret` |
 | `GOOGLE_CLIENT_ID` | Client ID **web** de Google Cloud, el mismo que la app pone en `GOOGLE_WEB_CLIENT_ID`. Es el `aud` que se exige en el ID token | vacío: se rechaza todo acceso con Google |
 
@@ -34,10 +34,58 @@ Los tests (`./gradlew build`) usan H2 en memoria en modo PostgreSQL, así que no
 | `POST /auth/google` | `{ idToken }`. Verifica el ID token de Google (firma, `iss`, `aud`, `exp`), crea o recupera el usuario y devuelve `{ token }`. 401 si el token no es válido | Listo |
 | `POST /auth/email` | `{ email, password, register }`. Con `register: true` crea la cuenta (409 si el email existe); con `false` ingresa (401 si no coincide). 400 si el email no es válido o la contraseña tiene menos de 8 caracteres. Devuelve `{ token }` | Listo |
 | `GET /rewards?since=` | Catálogo; con `since` (epoch millis) solo lo que cambió | Listo |
-| `POST /redemptions` | Crea un canje con el UUID del teléfono. 201 nuevo, 200 repetido, 409 sin stock | TODO · US-03 (tpo-da1#5) |
-| `GET /redemptions/{id}` | Estado de un canje del usuario | Listo |
+| `POST /redemptions` | Crea un canje con el UUID del teléfono. 201 nuevo, 200 repetido, 409 sin stock, 404 premio inexistente o dado de baja | Listo |
+| `GET /redemptions/{id}` | Estado de un canje del usuario (`ACTIVE`, `USED`, `EXPIRED`, `REJECTED`). 404 si no existe o es de otro usuario | Listo |
 
 Los dos endpoints de canjes exigen `Authorization: Bearer <token>`; sin token, con token vencido o mal firmado responden 401. Los errores siempre salen como `{ "error": "codigo" }`. Las contraseñas se guardan solo como hash bcrypt.
+
+### Ejemplos
+
+```http
+GET /rewards?since=1767225600000
+```
+
+```json
+{
+  "businesses": [{ "id": "b1", "name": "Café Pausa", "address": "Gorriti 4800", "neighborhood": "Palermo",
+                   "lat": -34.5889, "lng": -58.4306, "openingHours": "L a V 8 a 20 h" }],
+  "rewards": [
+    { "id": "b1-r1", "businessId": "b1", "title": "Café chico", "points": 60, "dailyStock": 20, "updatedAt": 1767225700000, "deleted": false },
+    { "id": "b1-r3", "businessId": "b1", "title": "Brownie", "points": 90, "dailyStock": 8, "updatedAt": 1767225700000, "deleted": true }
+  ]
+}
+```
+
+Sin `since` devuelve todo el catálogo vigente. Con `since` devuelve solo los premios con `updatedAt` posterior, **incluidos los dados de baja** (`deleted: true`) para que la app los borre.
+
+```http
+POST /redemptions
+Authorization: Bearer <token>
+
+{ "id": "5f0c2a8e-3b1d-4c7a-9a51-0e6f2d1c9b77", "rewardId": "b1-r1", "points": 60 }
+```
+
+```json
+201 Created
+{ "id": "5f0c2a8e-...", "rewardId": "b1-r1", "points": 60, "code": "K7QM2X",
+  "status": "ACTIVE", "createdAt": 1767225700000, "expiresAt": 1767226300000 }
+```
+
+- **Idempotente:** el `id` lo genera el teléfono. Si llega dos veces responde `200` con el mismo canje y el stock se descuenta una sola vez.
+- **Stock:** cada premio tiene `dailyStock` canjes por día (se repone a la medianoche de Buenos Aires). El premio se bloquea (`SELECT ... FOR UPDATE`) mientras se cuenta y se guarda, así que dos canjes simultáneos del último stock dan uno `201` y otro `409 { "error": "out_of_stock" }`.
+- **Puntos:** salen del premio en el servidor, no del pedido. La respuesta trae los que se cobraron.
+- **Código:** 6 caracteres sin los que se confunden al dictarlos (0/O, 1/I/L). Vence a los 10 minutos: al consultarlo después figura `EXPIRED`.
+- Si el `id` ya lo usó otro usuario responde `409 { "error": "id_taken" }`.
+
+## Despliegue en Render
+
+`render.yaml` es un Blueprint que crea la API (con el `Dockerfile`) y un Postgres administrado:
+
+1. En Render: **New → Blueprint** y elegir este repo.
+2. `DB_URL` se conecta sola a la base y `JWT_SECRET` se genera al azar. Completar `GOOGLE_CLIENT_ID` en el panel.
+3. La API queda en `https://takeabreak-api.onrender.com`. En la app solo hay que cambiar `BASE_URL`.
+
+En el plan gratis la API se duerme tras 15 minutos sin uso y la primera llamada tarda unos segundos.
 
 Los issues de todo el proyecto, backend incluido, están en `DesarrolloApps1/tpo-da1`. Cada tarea sale de `dev` en una rama `nombre/feature` y vuelve por PR a `dev` con el CI en verde.
 
