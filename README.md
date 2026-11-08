@@ -1,6 +1,6 @@
 # Take a Break · Backend
 
-API REST de Take a Break en Ktor con PostgreSQL. Sirve el catálogo de comercios y premios y registra los canjes. Las pausas nunca llegan al servidor.
+API REST de Take a Break en Ktor con PostgreSQL. Sirve el catálogo de comercios y premios, lleva el libro de puntos de cada usuario y registra los canjes. Las pausas y sus horarios nunca llegan al servidor: solo el total de puntos de cada día.
 
 ## Cómo correrlo
 
@@ -34,10 +34,12 @@ Los tests (`./gradlew build`) usan H2 en memoria en modo PostgreSQL, así que no
 | `POST /auth/google` | `{ idToken }`. Verifica el ID token de Google (firma, `iss`, `aud`, `exp`), crea o recupera el usuario y devuelve `{ token }`. 401 si el token no es válido | Listo |
 | `POST /auth/email` | `{ email, password, register }`. Con `register: true` crea la cuenta (409 si el email existe); con `false` ingresa (401 si no coincide). 400 si el email no es válido o la contraseña tiene menos de 8 caracteres. Devuelve `{ token }` | Listo |
 | `GET /rewards?since=` | Catálogo; con `since` (epoch millis) solo lo que cambió | Listo |
-| `POST /redemptions` | Crea un canje con el UUID del teléfono. 201 nuevo, 200 repetido, 409 sin stock, 404 premio inexistente o dado de baja | Listo |
+| `POST /points/daily` | Recibe `[{ day, points }]` y devuelve `{ balance }`, el saldo que se puede gastar. 400 si los puntos no están entre 0 y 240 o el día es futuro o tiene más de 10 días | Listo |
+| `POST /redemptions` | Crea un canje con el UUID del teléfono y descuenta el saldo. 201 nuevo, 200 repetido, 409 sin stock, 422 sin saldo, 404 premio inexistente o dado de baja | Listo |
+| `POST /redemptions/{id}/use` | `{ pin }` del comercio. Pasa el canje a `USED`. 403 PIN incorrecto, 409 ya usado, vencido o rechazado, 404 si no existe o es de otro usuario | Listo |
 | `GET /redemptions/{id}` | Estado de un canje del usuario (`ACTIVE`, `USED`, `EXPIRED`, `REJECTED`). 404 si no existe o es de otro usuario | Listo |
 
-Los dos endpoints de canjes exigen `Authorization: Bearer <token>`; sin token, con token vencido o mal firmado responden 401. Los errores siempre salen como `{ "error": "codigo" }`. Las contraseñas se guardan solo como hash bcrypt.
+Los endpoints de puntos y de canjes exigen `Authorization: Bearer <token>`; sin token, con token vencido o mal firmado responden 401. Los errores siempre salen como `{ "error": "codigo" }`. Las contraseñas se guardan solo como hash bcrypt.
 
 ### Ejemplos
 
@@ -72,10 +74,63 @@ Authorization: Bearer <token>
 ```
 
 - **Idempotente:** el `id` lo genera el teléfono. Si llega dos veces responde `200` con el mismo canje y el stock se descuenta una sola vez.
-- **Stock:** cada premio tiene `dailyStock` canjes por día (se repone a la medianoche de Buenos Aires). El premio se bloquea (`SELECT ... FOR UPDATE`) mientras se cuenta y se guarda, así que dos canjes simultáneos del último stock dan uno `201` y otro `409 { "error": "out_of_stock" }`.
+- **Stock:** cada premio tiene `dailyStock` canjes por día (se repone a la medianoche de Buenos Aires). El premio se bloquea (`SELECT ... FOR UPDATE`) mientras se cuenta y se guarda, así que dos canjes simultáneos del último stock dan uno `201` y otro `409 { "error": "out_of_stock" }`. Un canje rechazado sigue contando para el stock del día: si no, se podrían probar PINs sin límite creando canjes nuevos.
+- **Saldo:** también se bloquea el usuario y el débito se guarda en la misma transacción que el canje, así que dos canjes simultáneos no gastan el mismo saldo: uno da `201` y el otro `422 { "error": "insufficient_balance" }`.
 - **Puntos:** salen del premio en el servidor, no del pedido. La respuesta trae los que se cobraron.
 - **Código:** 6 caracteres sin los que se confunden al dictarlos (0/O, 1/I/L). Vence a los 10 minutos: al consultarlo después figura `EXPIRED`.
 - Si el `id` ya lo usó otro usuario responde `409 { "error": "id_taken" }`.
+
+### Libro de puntos
+
+```http
+POST /points/daily
+Authorization: Bearer <token>
+
+[{ "day": "2026-11-08", "points": 120 }, { "day": "2026-11-07", "points": 45 }]
+```
+
+```json
+200 OK
+{ "balance": 165 }
+```
+
+- El saldo es la suma de los movimientos del usuario (créditos, débitos y devoluciones) y no se guarda aparte.
+- Si el día ya existe se queda con el mayor valor, así que un reintento no suma dos veces.
+- Si un día del envío no es válido se rechaza todo el envío (`400`, `invalid_points` o `invalid_day`).
+- Una lista vacía no cambia nada y sirve para consultar el saldo.
+- Límite conocido: una app modificada puede informar como máximo 240 puntos por día.
+
+### Confirmar la entrega
+
+El comercio escribe su PIN en el teléfono del cliente; no necesita una app propia.
+
+```http
+POST /redemptions/5f0c2a8e-.../use
+Authorization: Bearer <token>
+
+{ "pin": "4821" }
+```
+
+| Respuesta | Cuándo |
+|---|---|
+| `200` con el canje en `USED` | PIN correcto y canje vigente |
+| `403 { "error": "wrong_pin", "attemptsLeft": 4 }` | PIN incorrecto. Es 403 y no 401 porque el 401 cierra la sesión en la app |
+| `409 { "error": "rejected" }` | Quinto PIN incorrecto: el canje queda `REJECTED` y los puntos vuelven al saldo |
+| `409 { "error": "already_used" }` | El código ya se usó |
+| `409 { "error": "expired" }` | Pasaron los 10 minutos |
+
+El paso a `USED` es un único `UPDATE ... WHERE status = 'ACTIVE'`, así que aunque lleguen dos pedidos juntos solo uno lo usa.
+
+PINs de los comercios de ejemplo, guardados con hash bcrypt (solo sirven para la demo):
+
+| Comercio | PIN |
+|---|---|
+| Café Pausa | 4821 |
+| Librería Hoja | 7306 |
+| Heladería Fría | 1954 |
+| Yoga Calma | 6238 |
+| Panadería Miga | 3075 |
+| Verdulería Brote | 8142 |
 
 ## Despliegue en Render
 
