@@ -1,5 +1,6 @@
 package com.takeabreak.api.data
 
+import com.takeabreak.api.service.PasswordHasher
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import kotlinx.coroutines.Dispatchers
@@ -12,7 +13,7 @@ import java.net.URI
 object DatabaseFactory {
 
     // Conecta, crea las tablas que falten y carga los datos semilla
-    fun init(url: String, user: String, password: String) {
+    fun init(url: String, user: String, password: String, hasher: PasswordHasher = PasswordHasher()) {
         val connection = DbConnection.parse(url, user, password)
         val dataSource = HikariDataSource(HikariConfig().apply {
             jdbcUrl = connection.jdbcUrl
@@ -22,10 +23,10 @@ object DatabaseFactory {
         })
         Database.connect(dataSource)
         transaction {
-            SchemaUtils.create(Businesses, Rewards, Users, Redemptions)
-            // Las bases creadas antes de US-07 no tienen redemptions.user_id ni las de US-03 rewards.deleted
-            SchemaUtils.addMissingColumnsStatements(Rewards, Redemptions).forEach { exec(it) }
-            Seed.sync()
+            SchemaUtils.create(Businesses, Rewards, Users, Redemptions, PointMovements)
+            // Las bases ya creadas pueden no tener las columnas que se agregaron después
+            SchemaUtils.addMissingColumnsStatements(Businesses, Rewards, Redemptions).forEach { exec(it) }
+            Seed.sync(hasher)
         }
     }
 }

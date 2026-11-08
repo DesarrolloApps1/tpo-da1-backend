@@ -1,5 +1,6 @@
 package com.takeabreak.api.data
 
+import com.takeabreak.api.service.PasswordHasher
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -13,30 +14,31 @@ object Seed {
 
     private data class SeedBusiness(
         val id: String, val name: String, val address: String, val neighborhood: String,
-        val lat: Double, val lng: Double, val hours: String, val rewards: List<SeedReward>,
+        val lat: Double, val lng: Double, val hours: String, val pin: String, val rewards: List<SeedReward>,
     )
 
     private val businesses = listOf(
-        SeedBusiness("b1", "Café Pausa", "Gorriti 4800", "Palermo", -34.5889, -58.4306, "L a V 8 a 20 h",
+        SeedBusiness("b1", "Café Pausa", "Gorriti 4800", "Palermo", -34.5889, -58.4306, "L a V 8 a 20 h", "4821",
             listOf(SeedReward("Café chico", 60, 20), SeedReward("Medialuna y café", 120, 10), SeedReward("Brownie", 90, 8))),
-        SeedBusiness("b2", "Librería Hoja", "Av. Corrientes 1500", "San Nicolás", -34.6037, -58.3880, "L a S 10 a 21 h",
+        SeedBusiness("b2", "Librería Hoja", "Av. Corrientes 1500", "San Nicolás", -34.6037, -58.3880, "L a S 10 a 21 h", "7306",
             listOf(SeedReward("Señalador artesanal", 45, 15), SeedReward("10% en un libro", 180, 5))),
-        SeedBusiness("b3", "Heladería Fría", "Av. Cabildo 2200", "Belgrano", -34.5612, -58.4567, "Todos los días 12 a 24 h",
+        SeedBusiness("b3", "Heladería Fría", "Av. Cabildo 2200", "Belgrano", -34.5612, -58.4567, "Todos los días 12 a 24 h", "1954",
             listOf(SeedReward("Cucurucho simple", 90, 15), SeedReward("Cuarto kilo", 220, 5))),
-        SeedBusiness("b4", "Yoga Calma", "Av. Monroe 3000", "Coghlan", -34.5598, -58.4721, "L a V 7 a 21 h",
+        SeedBusiness("b4", "Yoga Calma", "Av. Monroe 3000", "Coghlan", -34.5598, -58.4721, "L a V 7 a 21 h", "6238",
             listOf(SeedReward("Clase de prueba", 240, 3), SeedReward("Té de hierbas", 50, 10))),
-        SeedBusiness("b5", "Panadería Miga", "Av. San Juan 900", "San Telmo", -34.6225, -58.3740, "L a D 7 a 20 h",
+        SeedBusiness("b5", "Panadería Miga", "Av. San Juan 900", "San Telmo", -34.6225, -58.3740, "L a D 7 a 20 h", "3075",
             listOf(SeedReward("Factura", 30, 30), SeedReward("Pan casero", 150, 6))),
-        SeedBusiness("b6", "Verdulería Brote", "Av. Rivadavia 5000", "Caballito", -34.6189, -58.4362, "L a S 8 a 20 h",
+        SeedBusiness("b6", "Verdulería Brote", "Av. Rivadavia 5000", "Caballito", -34.6189, -58.4362, "L a S 8 a 20 h", "8142",
             listOf(SeedReward("Jugo exprimido", 80, 12), SeedReward("Bolsa de frutas", 160, 5))),
     )
 
     // Idempotente: agrega lo que falta, actualiza lo que cambió y da de baja los premios que ya no están.
-    // Solo toca updated_at cuando hay un cambio, así GET /rewards?since= no reenvía todo en cada arranque
-    fun sync(now: Long = System.currentTimeMillis()) {
+    // Solo toca updated_at cuando hay un cambio, así GET /rewards?since= no reenvía todo en cada arranque.
+    // El PIN se hashea una sola vez: bcrypt es lento y no hace falta repetirlo en cada arranque
+    fun sync(hasher: PasswordHasher, now: Long = System.currentTimeMillis()) {
         businesses.forEach { b ->
-            val exists = Businesses.selectAll().where { Businesses.id eq b.id }.any()
-            if (!exists) Businesses.insert {
+            val row = Businesses.selectAll().where { Businesses.id eq b.id }.singleOrNull()
+            if (row == null) Businesses.insert {
                 it[id] = b.id
                 it[name] = b.name
                 it[address] = b.address
@@ -44,6 +46,7 @@ object Seed {
                 it[lat] = b.lat
                 it[lng] = b.lng
                 it[openingHours] = b.hours
+                it[pinHash] = hasher.hashBlocking(b.pin)
             } else Businesses.update({ Businesses.id eq b.id }) {
                 it[name] = b.name
                 it[address] = b.address
@@ -51,6 +54,7 @@ object Seed {
                 it[lat] = b.lat
                 it[lng] = b.lng
                 it[openingHours] = b.hours
+                if (row[Businesses.pinHash] == null) it[pinHash] = hasher.hashBlocking(b.pin)
             }
         }
 

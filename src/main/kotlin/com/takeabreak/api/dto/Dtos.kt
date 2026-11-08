@@ -58,8 +58,22 @@ data class RedemptionDto(
     val expiresAt: Long?,
 )
 
+// Total de puntos de un día (yyyy-MM-dd). El servidor nunca recibe pausas ni horarios
+@Serializable
+data class DailyPointsDto(val day: String, val points: Int)
+
+// Saldo que se puede gastar
+@Serializable
+data class BalanceDto(val balance: Int)
+
+@Serializable
+data class UseRedemptionRequest(val pin: String)
+
 @Serializable
 data class ErrorDto(val error: String)
+
+@Serializable
+data class WrongPinDto(val error: String, val attemptsLeft: Int)
 
 fun Catalog.toDto() = CatalogDto(businesses.map { it.toDto() }, rewards.map { it.toDto() })
 

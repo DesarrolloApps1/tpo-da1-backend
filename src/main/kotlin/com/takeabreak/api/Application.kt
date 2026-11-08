@@ -5,6 +5,7 @@ import com.takeabreak.api.plugins.configureSecurity
 import com.takeabreak.api.plugins.configureSerialization
 import com.takeabreak.api.plugins.configureStatusPages
 import com.takeabreak.api.routes.authRoutes
+import com.takeabreak.api.routes.pointsRoutes
 import com.takeabreak.api.routes.redemptionRoutes
 import com.takeabreak.api.routes.rewardRoutes
 import io.ktor.server.application.Application
@@ -31,5 +32,6 @@ fun Application.configure(container: AppContainer) {
         authRoutes(container.authService)
         rewardRoutes(container.catalogService)
         redemptionRoutes(container.redemptionService)
+        pointsRoutes(container.pointsService)
     }
 }
