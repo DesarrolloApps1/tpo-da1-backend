@@ -121,8 +121,9 @@ class RedemptionService(
     // El vencimiento se resuelve al consultar, sin un proceso aparte
     private suspend fun expireIfDue(redemption: Redemption): Redemption {
         val expiresAt = redemption.expiresAt ?: return redemption
-        if (redemption.status != RedemptionStatus.ACTIVE || clock() < expiresAt) return redemption
-        redemptions.markExpired(listOf(redemption.id))
+        val now = clock()
+        if (redemption.status != RedemptionStatus.ACTIVE || now < expiresAt) return redemption
+        redemptions.expire(redemption.id, now)
         return redemption.copy(status = RedemptionStatus.EXPIRED)
     }
 

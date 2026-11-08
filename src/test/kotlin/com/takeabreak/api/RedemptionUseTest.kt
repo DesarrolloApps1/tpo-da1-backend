@@ -157,6 +157,65 @@ class RedemptionUseTest {
     }
 
     @Test
+    fun `un codigo vencido devuelve los puntos una sola vez`() {
+        val clock = TestClock()
+        authTestApp(clock) {
+            val token = signIn(points = 100)
+            client.redeem(token, "c-1", "b1-r1")
+            assertEquals(40, client.balance(token))
+
+            clock.advance(10 * 60 * 1000L)
+            client.getRedemption(token, "c-1")
+            client.getRedemption(token, "c-1")
+
+            assertEquals(100, client.balance(token))
+        }
+    }
+
+    @Test
+    fun `los puntos de un codigo vencido vuelven aunque nadie lo consulte`() {
+        val clock = TestClock()
+        authTestApp(clock) {
+            val token = signIn(points = 100)
+            client.redeem(token, "c-1", "b1-r1")
+
+            clock.advance(10 * 60 * 1000L)
+
+            assertEquals(100, client.balance(token))
+            assertEquals("EXPIRED", client.getRedemption(token, "c-1").redemption().status)
+        }
+    }
+
+    @Test
+    fun `los puntos de un codigo vencido se pueden volver a canjear`() {
+        val clock = TestClock()
+        authTestApp(clock) {
+            val token = signIn(points = 60)
+            client.redeem(token, "c-1", "b1-r1")
+            assertEquals(HttpStatusCode.UnprocessableEntity, client.redeem(token, "c-2", "b1-r1").status)
+
+            clock.advance(10 * 60 * 1000L)
+
+            assertEquals(HttpStatusCode.Created, client.redeem(token, "c-3", "b1-r1").status)
+        }
+    }
+
+    @Test
+    fun `un codigo usado no devuelve puntos aunque pase el vencimiento`() {
+        val clock = TestClock()
+        authTestApp(clock) {
+            val token = signIn(points = 100)
+            client.redeem(token, "c-1", "b1-r1")
+            client.use(token, "c-1", pinB1)
+
+            clock.advance(60 * 60 * 1000L)
+
+            assertEquals(40, client.balance(token))
+            assertEquals("USED", client.getRedemption(token, "c-1").redemption().status)
+        }
+    }
+
+    @Test
     fun `el canje de otro usuario o uno inexistente devuelve 404`() = authTestApp {
         val owner = signIn()
         val other = client.postJson("/auth/email", emailBody("otro@test.com", "12345678", true)).sessionToken()

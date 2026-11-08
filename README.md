@@ -77,7 +77,7 @@ Authorization: Bearer <token>
 - **Stock:** cada premio tiene `dailyStock` canjes por día (se repone a la medianoche de Buenos Aires). El premio se bloquea (`SELECT ... FOR UPDATE`) mientras se cuenta y se guarda, así que dos canjes simultáneos del último stock dan uno `201` y otro `409 { "error": "out_of_stock" }`. Un canje rechazado sigue contando para el stock del día: si no, se podrían probar PINs sin límite creando canjes nuevos.
 - **Saldo:** también se bloquea el usuario y el débito se guarda en la misma transacción que el canje, así que dos canjes simultáneos no gastan el mismo saldo: uno da `201` y el otro `422 { "error": "insufficient_balance" }`.
 - **Puntos:** salen del premio en el servidor, no del pedido. La respuesta trae los que se cobraron.
-- **Código:** 6 caracteres sin los que se confunden al dictarlos (0/O, 1/I/L). Vence a los 10 minutos: al consultarlo después figura `EXPIRED`.
+- **Código:** 6 caracteres sin los que se confunden al dictarlos (0/O, 1/I/L). Vence a los 10 minutos: al consultarlo después figura `EXPIRED` y los puntos vuelven al saldo. También vuelven aunque nadie consulte ese canje, porque se revisan los vencidos antes de calcular el saldo.
 - Si el `id` ya lo usó otro usuario responde `409 { "error": "id_taken" }`.
 
 ### Libro de puntos
@@ -117,7 +117,7 @@ Authorization: Bearer <token>
 | `403 { "error": "wrong_pin", "attemptsLeft": 4 }` | PIN incorrecto. Es 403 y no 401 porque el 401 cierra la sesión en la app |
 | `409 { "error": "rejected" }` | Quinto PIN incorrecto: el canje queda `REJECTED` y los puntos vuelven al saldo |
 | `409 { "error": "already_used" }` | El código ya se usó |
-| `409 { "error": "expired" }` | Pasaron los 10 minutos |
+| `409 { "error": "expired" }` | Pasaron los 10 minutos. Los puntos ya volvieron al saldo |
 
 El paso a `USED` es un único `UPDATE ... WHERE status = 'ACTIVE'`, así que aunque lleguen dos pedidos juntos solo uno lo usa.
 

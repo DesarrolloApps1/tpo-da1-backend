@@ -23,8 +23,8 @@ interface RedemptionRepository {
     // si no, guarda el canje y su débito
     suspend fun createWithDebit(redemption: Redemption, dayStart: Long): CreateOutcome
 
-    // Pasa a EXPIRED los canjes ACTIVE vencidos
-    suspend fun markExpired(ids: List<String>)
+    // Pasa a EXPIRED un canje ACTIVE vencido y devuelve sus puntos
+    suspend fun expire(id: String, now: Long)
 
     // Un único UPDATE condicionado a ACTIVE y vigente: true solo para el pedido que lo pasó a USED
     suspend fun markUsed(id: String, now: Long): Boolean

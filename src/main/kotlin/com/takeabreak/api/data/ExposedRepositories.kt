@@ -20,6 +20,7 @@ import org.jetbrains.exposed.v1.core.greater
 import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.innerJoin
+import org.jetbrains.exposed.v1.core.lessEq
 import org.jetbrains.exposed.v1.core.plus
 import org.jetbrains.exposed.v1.core.sum
 import org.jetbrains.exposed.v1.jdbc.insert
@@ -62,6 +63,7 @@ class ExposedRedemptionRepository : RedemptionRepository {
         // FOR UPDATE: el usuario para no gastar dos veces el mismo saldo y el premio para no vender de más.
         // Siempre en este orden, así dos canjes simultáneos no se traban entre sí
         if (!lockUser(redemption.userId)) return@dbQuery CreateOutcome.UserNotFound
+        settleExpired(redemption.userId, redemption.createdAt)
         val reward = Rewards.selectAll().where { Rewards.id eq redemption.rewardId }.forUpdate().single()
         val existing = Redemptions.selectAll().where { Redemptions.id eq redemption.id }.singleOrNull()
         when {
@@ -91,14 +93,7 @@ class ExposedRedemptionRepository : RedemptionRepository {
         }
     }
 
-    override suspend fun markExpired(ids: List<String>) {
-        if (ids.isEmpty()) return
-        dbQuery {
-            Redemptions.update({ (Redemptions.id inList ids) and (Redemptions.status eq RedemptionStatus.ACTIVE) }) {
-                it[status] = RedemptionStatus.EXPIRED
-            }
-        }
-    }
+    override suspend fun expire(id: String, now: Long) = dbQuery { expireAndRefund(id, now) }
 
     override suspend fun markUsed(id: String, now: Long): Boolean = dbQuery {
         Redemptions.update({ isUsable(id, now) }) { it[status] = RedemptionStatus.USED } == 1
@@ -136,6 +131,7 @@ class ExposedPointsRepository : PointsRepository {
 
     override suspend fun creditDays(userId: String, credits: Map<String, Int>, now: Long): Int? = dbQuery {
         if (!lockUser(userId)) return@dbQuery null
+        settleExpired(userId, now)
         credits.forEach { (day, points) ->
             val existing = PointMovements.selectAll()
                 .where { (PointMovements.userId eq userId) and (PointMovements.day eq day) }
@@ -175,6 +171,31 @@ class ExposedUserRepository : UserRepository {
 // Deben correr dentro de una transacción
 private fun lockUser(userId: String): Boolean =
     Users.selectAll().where { Users.id eq userId }.forUpdate().singleOrNull() != null
+
+// El vencimiento no tiene un proceso aparte: antes de mirar el saldo se devuelven los canjes vencidos,
+// así los puntos vuelven aunque nadie consulte ese canje
+private fun settleExpired(userId: String, now: Long) {
+    Redemptions.select(Redemptions.id)
+        .where { (Redemptions.userId eq userId) and (Redemptions.status eq RedemptionStatus.ACTIVE) and (Redemptions.expiresAt lessEq now) }
+        .map { it[Redemptions.id] }
+        .forEach { expireAndRefund(it, now) }
+}
+
+// El UPDATE condicional hace que solo uno lo pase a EXPIRED, así los puntos vuelven una sola vez
+private fun expireAndRefund(id: String, now: Long) {
+    val expired = Redemptions.update({
+        (Redemptions.id eq id) and (Redemptions.status eq RedemptionStatus.ACTIVE) and (Redemptions.expiresAt lessEq now)
+    }) { it[status] = RedemptionStatus.EXPIRED }
+    if (expired == 0) return
+    val row = Redemptions.selectAll().where { Redemptions.id eq id }.single()
+    insertMovement(
+        userId = row[Redemptions.userId],
+        kind = MovementKind.REFUND,
+        points = row[Redemptions.points],
+        at = now,
+        redemptionId = id,
+    )
+}
 
 private fun balanceOf(userId: String): Int {
     val total = PointMovements.points.sum()
