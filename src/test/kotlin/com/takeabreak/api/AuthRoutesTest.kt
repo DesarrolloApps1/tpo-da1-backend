@@ -1,5 +1,9 @@
 package com.takeabreak.api
 
+import com.takeabreak.api.data.Users
+import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import kotlin.test.assertNotEquals
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import kotlin.test.Test
@@ -90,5 +94,15 @@ class AuthRoutesTest {
 
         assertEquals(HttpStatusCode.Unauthorized, response.status)
         assertTrue("invalid_google_token" in response.bodyAsText())
+    }
+
+    @Test
+    fun `la contrasena nunca se guarda en texto plano`() = authTestApp {
+        client.postJson("/auth/email", emailBody("ana@test.com", "clave-secreta", register = true))
+
+        val stored = transaction { Users.selectAll().single()[Users.passwordHash] }
+
+        assertNotEquals("clave-secreta", stored)
+        assertTrue(stored!!.startsWith("$2"))
     }
 }
