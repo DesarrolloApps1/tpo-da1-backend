@@ -5,14 +5,22 @@ API REST de Take a Break en Ktor con PostgreSQL. Sirve el catálogo de comercios
 ## Cómo correrlo
 
 ```bash
-docker compose up -d   # Postgres local en el 5432
-./gradlew run          # API en http://localhost:8080
+docker compose up -d --build   # API + Postgres
+```
+
+La API queda en http://localhost:8080. El emulador de Android la alcanza en http://10.0.2.2:8080 (el firewall de Windows bloquea al emulador contra procesos de la JVM del host, pero no contra puertos publicados por Docker). Si el 8080 está ocupado: `PORT=8081 docker compose up -d --build`. Para apagar: `docker compose down`.
+
+Para desarrollar sin reconstruir la imagen, levantá solo Postgres y corré la API con Gradle:
+
+```bash
+docker compose up -d db   # Postgres local en el 5432
+./gradlew run             # API en http://localhost:8080
 ```
 
 Si el 5432 ya está ocupado:
 
 ```bash
-DB_PORT=5433 docker compose up -d
+DB_PORT=5433 docker compose up -d db
 DB_URL=jdbc:postgresql://localhost:5433/takeabreak ./gradlew run
 ```
 
@@ -21,8 +29,8 @@ Al arrancar crea las tablas y sincroniza 6 comercios de ejemplo con sus premios 
 | Variable | Uso | Por defecto |
 |---|---|---|
 | `PORT` | Puerto de la API | `8080` |
-| `DB_URL`, `DB_USER`, `DB_PASSWORD` | Conexión a Postgres. `DB_URL` acepta JDBC o el formato `postgresql://usuario:clave@host/base` que da Render | Postgres local de `docker compose` |
-| `JWT_SECRET` | Firma de los tokens de sesión. En Render tiene que ser un valor largo y secreto | `dev-secret` |
+| `DB_URL`, `DB_USER`, `DB_PASSWORD` | Conexión a Postgres. `DB_URL` acepta JDBC o el formato `postgresql://usuario:clave@host/base` que da Render (opcional) | Postgres local de `docker compose` |
+| `JWT_SECRET` | Firma de los tokens de sesión. Si se despliega en Render tiene que ser un valor largo y secreto | `dev-secret` |
 | `GOOGLE_CLIENT_ID` | Client ID **web** de Google Cloud, el mismo que la app pone en `GOOGLE_WEB_CLIENT_ID`. Es el `aud` que se exige en el ID token | vacío: se rechaza todo acceso con Google |
 
 Los tests (`./gradlew build`) usan H2 en memoria en modo PostgreSQL, así que no necesitan Docker.
@@ -132,9 +140,9 @@ PINs de los comercios de ejemplo, guardados con hash bcrypt (solo sirven para la
 | Panadería Miga | 3075 |
 | Verdulería Brote | 8142 |
 
-## Despliegue en Render
+## Despliegue en Render (opcional, último paso)
 
-`render.yaml` es un Blueprint que crea la API (con el `Dockerfile`) y un Postgres administrado:
+La demo corre con `docker compose`; Render solo hace falta si se quiere la API publicada. `render.yaml` es un Blueprint que crea la API (con el `Dockerfile`) y un Postgres administrado:
 
 1. En Render: **New → Blueprint** y elegir este repo.
 2. `DB_URL` se conecta sola a la base y `JWT_SECRET` se genera al azar. Completar `GOOGLE_CLIENT_ID` en el panel.
