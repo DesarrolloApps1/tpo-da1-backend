@@ -17,6 +17,8 @@ data class Reward(
     val points: Int,
     val dailyStock: Int,
     val updatedAt: Long,
+    // Dado de baja: viaja en el catálogo incremental para que la app lo borre
+    val deleted: Boolean = false,
 )
 
 // Lo que cambió en el catálogo desde una fecha
@@ -44,3 +46,22 @@ data class User(
 )
 
 enum class RedemptionStatus { ACTIVE, USED, EXPIRED, REJECTED }
+
+// El saldo es la suma de los movimientos: créditos (total de un día), débitos (canjes) y devoluciones
+enum class MovementKind { CREDIT, DEBIT, REFUND }
+
+// Resultado de guardar un canje con el usuario y el premio bloqueados
+sealed interface CreateOutcome {
+    data class Created(val redemption: Redemption) : CreateOutcome
+    data class Existing(val redemption: Redemption) : CreateOutcome
+    data object OutOfStock : CreateOutcome
+    data object InsufficientBalance : CreateOutcome
+    data object UserNotFound : CreateOutcome
+}
+
+// Resultado de contar un PIN incorrecto
+sealed interface FailedPinOutcome {
+    data class Counted(val attemptsLeft: Int) : FailedPinOutcome
+    data object Rejected : FailedPinOutcome
+    data object NotActive : FailedPinOutcome
+}
