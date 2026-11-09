@@ -1,4 +1,4 @@
-# Postgres local para desarrollo
+# Postgres + API para correr la demo en una sola máquina
 services:
   db:
     image: postgres:17
@@ -11,6 +11,26 @@ services:
       - "${DB_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U takeabreak -d takeabreak"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # El emulador de Android llega a los puertos publicados por Docker (http://10.0.2.2:8080)
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/takeabreak
+      DB_USER: takeabreak
+      DB_PASSWORD: takeabreak
+      JWT_SECRET: ${JWT_SECRET:-dev-secret}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    ports:
+      - "${PORT:-8080}:8080"
 
 volumes:
   pgdata:
