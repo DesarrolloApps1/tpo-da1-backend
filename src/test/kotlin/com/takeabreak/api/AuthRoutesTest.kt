@@ -1,9 +1,14 @@
 package com.takeabreak.api
 
+import com.takeabreak.api.data.Users
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
+import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class AuthRoutesTest {
@@ -90,5 +95,17 @@ class AuthRoutesTest {
 
         assertEquals(HttpStatusCode.Unauthorized, response.status)
         assertTrue("invalid_google_token" in response.bodyAsText())
+    }
+
+    @Test
+    fun `la contrasena nunca se guarda en texto plano`() = authTestApp {
+        client.postJson("/auth/email", emailBody("ana@test.com", "clave-secreta", register = true))
+
+        val stored = transaction { Users.selectAll().single()[Users.passwordHash] }
+
+        // Las cuentas de Google no tienen contraseña, pero esta sí: tiene que haber un hash bcrypt
+        assertNotNull(stored)
+        assertNotEquals("clave-secreta", stored)
+        assertTrue(stored.startsWith("\$2"))
     }
 }
