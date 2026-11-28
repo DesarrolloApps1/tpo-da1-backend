@@ -30,6 +30,7 @@ data class BusinessDto(
     val lat: Double,
     val lng: Double,
     val openingHours: String,
+    val category: String = "OTHER",
 )
 
 @Serializable
@@ -77,7 +78,7 @@ data class WrongPinDto(val error: String, val attemptsLeft: Int)
 
 fun Catalog.toDto() = CatalogDto(businesses.map { it.toDto() }, rewards.map { it.toDto() })
 
-fun Business.toDto() = BusinessDto(id, name, address, neighborhood, lat, lng, openingHours)
+fun Business.toDto() = BusinessDto(id, name, address, neighborhood, lat, lng, openingHours, category)
 
 fun Reward.toDto() = RewardDto(id, businessId, title, points, dailyStock, updatedAt, deleted)
 

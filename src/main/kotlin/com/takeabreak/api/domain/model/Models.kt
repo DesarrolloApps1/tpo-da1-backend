@@ -8,6 +8,7 @@ data class Business(
     val lat: Double,
     val lng: Double,
     val openingHours: String,
+    val category: String = "OTHER",
 )
 
 data class Reward(
