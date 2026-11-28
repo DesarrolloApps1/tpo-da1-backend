@@ -1,0 +1,23 @@
+# Blueprint de Render: API en Docker + Postgres administrado. En Render: New > Blueprint y elegir este repo
+services:
+  - type: web
+    name: takeabreak-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /rewards
+    envVars:
+      - key: DB_URL
+        fromDatabase:
+          name: takeabreak-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      # Se completa a mano en el panel con el Client ID web de Google Cloud
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+
+databases:
+  - name: takeabreak-db
+    plan: free
+    databaseName: takeabreak
+    user: takeabreak
