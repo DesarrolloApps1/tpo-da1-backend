@@ -229,6 +229,7 @@ private fun ResultRow.toBusiness() = Business(
     lat = this[Businesses.lat],
     lng = this[Businesses.lng],
     openingHours = this[Businesses.openingHours],
+    category = this[Businesses.category],
 )
 
 private fun ResultRow.toReward() = Reward(

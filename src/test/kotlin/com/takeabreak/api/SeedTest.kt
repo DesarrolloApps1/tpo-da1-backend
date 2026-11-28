@@ -11,6 +11,7 @@ import org.jetbrains.exposed.v1.jdbc.update
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 
 class SeedTest {
@@ -51,5 +52,20 @@ class SeedTest {
         val rows = transaction { Businesses.selectAll().associate { it[Businesses.id] to it[Businesses.pinHash] } }
         assertEquals(before, rows["b1"])
         assertNotNull(rows["b2"])
+    }
+
+    @Test
+    fun `cambiar la categoria de un comercio vuelve a publicar sus premios`() = authTestApp {
+        startApplication()
+        assertEquals("COFFEE", transaction { Businesses.selectAll().where { Businesses.id eq "b1" }.single()[Businesses.category] })
+        transaction { Businesses.update({ Businesses.id eq "b1" }) { it[category] = "OTHER" } }
+
+        transaction { Seed.sync(hasher, now = 99) }
+
+        val business = transaction { Businesses.selectAll().where { Businesses.id eq "b1" }.single() }
+        val rewards = transaction { Rewards.selectAll().associate { it[Rewards.id] to it[Rewards.updatedAt] } }
+        assertEquals("COFFEE", business[Businesses.category])
+        assertEquals(99, rewards["b1-r1"])
+        assertNotEquals(99, rewards["b2-r1"])
     }
 }

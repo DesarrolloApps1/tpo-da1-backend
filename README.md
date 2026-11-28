@@ -58,13 +58,15 @@ GET /rewards?since=1767225600000
 ```json
 {
   "businesses": [{ "id": "b1", "name": "Café Pausa", "address": "Gorriti 4800", "neighborhood": "Palermo",
-                   "lat": -34.5889, "lng": -58.4306, "openingHours": "L a V 8 a 20 h" }],
+                   "lat": -34.5889, "lng": -58.4306, "openingHours": "L a V 8 a 20 h", "category": "COFFEE" }],
   "rewards": [
     { "id": "b1-r1", "businessId": "b1", "title": "Café chico", "points": 60, "dailyStock": 20, "updatedAt": 1767225700000, "deleted": false },
     { "id": "b1-r3", "businessId": "b1", "title": "Brownie", "points": 90, "dailyStock": 8, "updatedAt": 1767225700000, "deleted": true }
   ]
 }
 ```
+
+`category` es el tipo de comercio (`COFFEE`, `BOOKS`, `ICE_CREAM`, `WELLNESS`, `BAKERY`, `GROCERY` u `OTHER`); la app lo usa para el ícono y los filtros de Explorar. Si un comercio cambia de categoría, sus premios se vuelven a publicar con un `updatedAt` nuevo para que el catálogo incremental la lleve.
 
 Sin `since` devuelve todo el catálogo vigente. Con `since` devuelve solo los premios con `updatedAt` posterior, **incluidos los dados de baja** (`deleted: true`) para que la app los borre.
 

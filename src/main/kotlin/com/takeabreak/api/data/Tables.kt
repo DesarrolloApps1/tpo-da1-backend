@@ -12,6 +12,8 @@ object Businesses : Table("businesses") {
     val lat = double("lat")
     val lng = double("lng")
     val openingHours = varchar("opening_hours", 120)
+    // Tipo de comercio (COFFEE, BOOKS...): la app elige el ícono y los filtros con esto
+    val category = varchar("category", 20).default("OTHER")
     val pinHash = varchar("pin_hash", 60).nullable()
     override val primaryKey = PrimaryKey(id)
 }
